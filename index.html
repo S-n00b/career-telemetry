@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#050505]">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SJN - ML Systems Telemetry Visualizer</title>
+    <!-- Tailwind CSS for modern responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        nvGreen: { DEFAULT: '#76B900', bright: '#90E000', glow: 'rgba(118, 185, 0, 0.2)', dark: '#588A00' },
+                        obsidian: { pure: '#080809', panel: '#111113', card: '#161619', border: '#222226' }
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['Fira Code', 'monospace'] }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; scrollbar-width: thin; scrollbar-color: #76B900 #111113; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #080809; }
+        ::-webkit-scrollbar-thumb { background: #222226; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #76B900; }
+        
+        /* Computer Vision / YOLO Bounding Box specific styles */
+        .yolo-box { transition: all 0.2s ease; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
+        .yolo-box:hover { z-index: 50; box-shadow: inset 0 0 20px rgba(255,255,255,0.08), 0 0 15px var(--box-glow); }
+        .cv-grid { background-size: 50px 50px; background-image: linear-gradient(to right, rgba(34, 34, 38, 0.3) 1px, transparent 1px), linear-gradient(to bottom, rgba(34, 34, 38, 0.3) 1px, transparent 1px); }
+        #dynamic-tooltip { pointer-events: none; transition: opacity 0.1s ease-out; z-index: 9999; }
+
+        /* Dynamic Orientation CSS for seamless autosizing */
+        @media (orientation: portrait) {
+            .responsive-main { flex-direction: column !important; }
+            .responsive-timeline { width: 100% !important; height: 55% !important; border-right: none !important; border-bottom: 1px solid #222226; }
+            .responsive-inspector { width: 100% !important; height: 45% !important; border-top: none !important; border-left: none !important; }
+        }
+    </style>
+</head>
+<body class="h-full text-gray-300 flex flex-col justify-between overflow-hidden bg-obsidian-pure">
+
+    <header class="border-b border-obsidian-border bg-obsidian-panel/90 backdrop-blur px-5 py-3 md:px-8 md:py-4 flex-none z-20 shadow-lg">
+        <div class="max-w-[2400px] mx-auto flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 md:gap-6">
+            <div class="flex items-center space-x-4 md:space-x-5">
+                <div class="h-10 w-10 md:h-12 md:w-12 rounded bg-black border-2 border-nvGreen flex items-center justify-center shadow-[0_0_15px_rgba(118,185,0,0.35)] shrink-0">
+                    <span class="text-nvGreen font-mono font-bold text-lg md:text-xl">&gt;_</span>
+                </div>
+                <div>
+                    <h1 class="text-white text-lg md:text-2xl font-bold tracking-tight flex items-center gap-3">
+                        SAMUEL J. NEUBAUER <span class="text-xs font-mono px-2 py-0.5 rounded bg-nvGreen/10 border border-nvGreen text-nvGreen ml-2 hidden sm:inline-block">VLM-SYS v2.26</span>
+                    </h1>
+                    <p class="text-xs md:text-sm text-gray-400 font-mono tracking-wide truncate mt-0.5">Systems-Driven ML Engineer & Applied Physicist • Telemetry Engine Map</p>
+                </div>
+            </div>
+            
+            <div class="flex flex-wrap xl:flex-nowrap justify-start xl:justify-end gap-2 md:gap-3 text-center font-mono text-[10px] md:text-xs xl:w-auto mt-2 xl:mt-0">
+                <div class="bg-black/60 border border-obsidian-border rounded px-3 py-1.5 md:px-4 md:py-2 flex-auto hover:border-nvGreen/50 transition-colors">
+                    <div class="text-gray-500 uppercase tracking-widest mb-1 text-[9px] md:text-[10px]">Active Status</div>
+                    <div class="text-nvGreen font-bold flex items-center justify-center gap-2 text-sm md:text-base">
+                        <span class="h-2 w-2 rounded-full bg-nvGreen animate-pulse"></span> CONSULTING / DIY
+                    </div>
+                </div>
+                <div class="bg-black/60 border border-obsidian-border rounded px-3 py-1.5 md:px-4 md:py-2 flex-auto hover:border-violet-500/50 transition-colors">
+                    <div class="text-gray-500 uppercase tracking-widest mb-1 text-[9px] md:text-[10px] text-violet-400">GenAI & VLMs</div>
+                    <div class="text-violet-400 font-bold text-sm md:text-base">3 YEARS</div>
+                </div>
+                <div class="bg-black/60 border border-obsidian-border rounded px-3 py-1.5 md:px-4 md:py-2 flex-auto hover:border-blue-500/50 transition-colors">
+                    <div class="text-gray-500 uppercase tracking-widest mb-1 text-[9px] md:text-[10px] text-blue-400">Machine Learning</div>
+                    <div class="text-blue-400 font-bold text-sm md:text-base">6+ YEARS</div>
+                </div>
+                <div class="bg-black/60 border border-obsidian-border rounded px-3 py-1.5 md:px-4 md:py-2 flex-auto hover:border-cyan-500/50 transition-colors">
+                    <div class="text-gray-500 uppercase tracking-widest mb-1 text-[9px] md:text-[10px] text-cyan-400">Data Platforms</div>
+                    <div class="text-cyan-400 font-bold text-sm md:text-base">5+ YEARS</div>
+                </div>
+                <div class="bg-black/60 border border-obsidian-border rounded px-3 py-1.5 md:px-4 md:py-2 flex-auto hover:border-amber-500/50 transition-colors">
+                    <div class="text-gray-500 uppercase tracking-widest mb-1 text-[9px] md:text-[10px] text-amber-400">Python & C++</div>
+                    <div class="text-amber-400 font-bold text-sm md:text-base">10 YEARS</div>
+                </div>
+                <div class="bg-black/60 border border-obsidian-border rounded px-3 py-1.5 md:px-4 md:py-2 flex-auto hover:border-emerald-500/50 transition-colors">
+                    <div class="text-gray-500 uppercase tracking-widest mb-1 text-[9px] md:text-[10px] text-emerald-400">Comp. Physics</div>
+                    <div class="text-emerald-400 font-bold text-sm md:text-base">10+ YEARS</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow flex flex-row overflow-hidden relative responsive-main">
+        
+        <section class="flex-grow p-4 md:p-6 lg:p-8 flex flex-col overflow-hidden bg-obsidian-pure w-[65%] xl:w-[68%] h-full responsive-timeline">
+            
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 flex-none mb-4 md:mb-5">
+                <div class="flex items-center gap-2 bg-black rounded p-1.5 border border-obsidian-border shrink-0">
+                    <button onclick="switchView('timeline')" id="btn-timeline" class="px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm rounded font-mono font-bold bg-nvGreen text-black transition-all uppercase tracking-wider">
+                        <i class="fa-solid fa-expand mr-1.5"></i> Co-Axial Swimlanes
+                    </button>
+                    <button onclick="switchView('metrics')" id="btn-metrics" class="px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm rounded font-mono font-bold text-gray-500 hover:text-white transition-all uppercase tracking-wider">
+                        <i class="fa-solid fa-chart-line mr-1.5"></i> Optimization Loss & DAG
+                    </button>
+                </div>
+                
+                <div class="flex flex-wrap gap-2 md:gap-3 text-xs md:text-sm font-mono tracking-wider">
+                    <button onclick="filterCategory('all')" id="btn-cat-all" class="px-3 py-1.5 rounded bg-nvGreen/20 border border-nvGreen/50 text-white transition-all uppercase">ALL</button>
+                    <button onclick="filterCategory('genai')" id="btn-cat-genai" class="px-3 py-1.5 rounded bg-black border border-obsidian-border text-gray-500 hover:border-gray-700 transition-all flex items-center gap-2 uppercase">
+                        <span class="h-2 w-2 rounded-full bg-violet-500"></span> GenAI & Agentic
+                    </button>
+                    <button onclick="filterCategory('analytics')" id="btn-cat-analytics" class="px-3 py-1.5 rounded bg-black border border-obsidian-border text-gray-500 hover:border-gray-700 transition-all flex items-center gap-2 uppercase">
+                        <span class="h-2 w-2 rounded-full bg-blue-500"></span> Analytical Apps
+                    </button>
+                    <button onclick="filterCategory('physics')" id="btn-cat-physics" class="px-3 py-1.5 rounded bg-black border border-obsidian-border text-gray-500 hover:border-gray-700 transition-all flex items-center gap-2 uppercase">
+                        <span class="h-2 w-2 rounded-full bg-emerald-500"></span> First-Principles
+                    </button>
+                </div>
+            </div>
+
+            <!-- TIMELINE VIEW -->
+            <div id="timeline-container" class="relative bg-obsidian-panel border border-obsidian-border rounded-xl p-3 md:p-5 flex-grow flex flex-col cv-grid shadow-inner overflow-hidden min-h-0">
+                
+                <!-- X-Axis Proportional Scale (Fixed at Top) -->
+                <div class="relative w-full h-6 md:h-8 border-b border-obsidian-border/50 flex justify-between select-none z-10 flex-none bg-obsidian-panel pb-2">
+                    <!-- Adjusted scale for 2016 to 2027 (11 years total duration). 1 year = 9.09% -->
+                    <div class="absolute left-[0%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2016</div>
+                    <div class="absolute left-[9.09%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2017</div>
+                    <div class="absolute left-[18.18%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2018</div>
+                    <div class="absolute left-[27.27%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2019</div>
+                    <div class="absolute left-[36.36%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2020</div>
+                    <div class="absolute left-[45.45%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2021</div>
+                    <div class="absolute left-[54.54%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2022</div>
+                    <div class="absolute left-[63.63%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2023</div>
+                    <div class="absolute left-[72.72%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2024</div>
+                    <div class="absolute left-[81.81%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2025</div>
+                    <div class="absolute left-[90.90%] text-gray-500 font-mono text-xs md:text-sm transform -translate-x-1/2">2026</div>
+                    <div class="absolute left-[100%] text-nvGreen font-mono text-xs md:text-sm transform -translate-x-1/2 font-bold">2027+</div>
+                </div>
+
+                <!-- Scrollable Content Area -->
+                <div class="relative flex-grow overflow-y-auto overflow-x-hidden pt-4 pb-8 custom-scrollbar">
+                    
+                    <!-- Background Vertical Lines -->
+                    <div class="absolute inset-0 pointer-events-none flex justify-between px-2 md:px-3 z-0 min-h-full">
+                        <div class="h-full border-r border-obsidian-border/30 w-px"></div><div class="h-full border-r border-obsidian-border/30 w-px"></div>
+                        <div class="h-full border-r border-obsidian-border/30 w-px"></div><div class="h-full border-r border-obsidian-border/30 w-px"></div>
+                        <div class="h-full border-r border-obsidian-border/30 w-px"></div><div class="h-full border-r border-obsidian-border/30 w-px"></div>
+                        <div class="h-full border-r border-obsidian-border/30 w-px"></div><div class="h-full border-r border-obsidian-border/30 w-px"></div>
+                        <div class="h-full border-r border-obsidian-border/30 w-px"></div><div class="h-full border-r border-obsidian-border/30 w-px"></div>
+                        <div class="h-full border-r border-obsidian-border/30 w-px"></div>
+                        <div class="h-full border-r border-nvGreen/30 w-px shadow-[0_0_15px_rgba(118,185,0,0.6)]"></div>
+                    </div>
+
+                    <!-- Track I: AI & Agentic Systems Specialization Phase -->
+                    <div class="flex flex-col w-full relative pt-6 pb-6 border-b border-obsidian-border/30 space-y-6">
+                        <div class="absolute left-0 -top-2 text-[10px] md:text-xs font-mono text-violet-400 uppercase font-bold tracking-widest z-10 bg-obsidian-panel/90 pr-3 py-1">Phase I: AI & Agentic Systems Specialization</div>
+                        
+                        <!-- Row 1 (Top): ModelOp (Oct 2025 - May 2026) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 88.6% (Oct 2025), Width: 6.1% (8 months) -->
+                            <div id="bar-modelop" onclick="selectRole('modelop')" style="--box-glow: rgba(99,102,241,0.4)" class="role-bar yolo-box absolute left-[88.6%] w-[6.1%] h-full border-2 border-indigo-500 bg-indigo-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-indigo-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: RAI-SYS | CONF: 0.98]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[140px] pointer-events-none">ModelOp</span>
+                            </div>
+                        </div>
+
+                        <!-- Row 2 (Middle): Freelance (May 2025 - Dec 2027) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 84.8% (May 2025), Width: 15.2% (approx end of 2026 on timeline scale) -->
+                            <div id="bar-freelance" onclick="selectRole('freelance')" style="--box-glow: rgba(118,185,0,0.4)" class="role-bar yolo-box absolute left-[84.8%] w-[15.2%] h-full border-2 border-nvGreen bg-emerald-950/40 cursor-pointer z-20 ring-2 ring-white shadow-[inset_0_0_20px_rgba(255,255,255,0.15),_0_0_20px_rgba(118,185,0,0.4)] flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-nvGreen text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: AGENTIC-ARCH | CONF: 0.99]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[150px] pointer-events-none">Freelance AI Consulting</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Row 3 (Bottom): AbleNet (Apr 2024 - May 2025) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 75.0% (Apr 2024), Width: 9.8% (13 months) -->
+                            <div id="bar-ablenet" onclick="selectRole('ablenet')" style="--box-glow: rgba(139,92,246,0.4)" class="role-bar yolo-box absolute left-[75.0%] w-[9.8%] h-full border-2 border-violet-500 bg-violet-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-violet-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: VLM-ENG | CONF: 0.99]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[140px] pointer-events-none">AbleNet Inc.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Track II: Enterprise Analytical Phase -->
+                    <div class="flex flex-col w-full relative pt-8 pb-6 border-b border-obsidian-border/30 space-y-6">
+                        <div class="absolute left-0 -top-2 text-[10px] md:text-xs font-mono text-blue-400 uppercase font-bold tracking-widest z-10 bg-obsidian-panel/90 pr-3 py-1">Phase II: Enterprise Analytical Applications & Data Storytelling</div>
+                        
+                        <!-- Row 1 (Top): Brantwood (Sep 2023 - Apr 2024) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 69.7% (Sep 2023), Width: 5.3% (7 months) -->
+                            <div id="bar-brantwood" onclick="selectRole('brantwood')" style="--box-glow: rgba(168,85,247,0.4)" class="role-bar yolo-box absolute left-[69.7%] w-[5.3%] h-full border-2 border-purple-500 bg-purple-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-purple-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: CDP-ENG | CONF: 0.97]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[140px] pointer-events-none">Brantwood AI</span>
+                            </div>
+                        </div>
+
+                        <!-- Row 2: CoEnterprise (May 2022 - Sep 2023) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 57.6% (May 2022), Width: 12.1% (16 months) -->
+                            <div id="bar-coenterprise" onclick="selectRole('coenterprise')" style="--box-glow: rgba(6,182,212,0.4)" class="role-bar yolo-box absolute left-[57.6%] w-[12.1%] h-full border-2 border-cyan-500 bg-cyan-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-cyan-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: EDW-ARCH | CONF: 0.95]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[140px] pointer-events-none">CoEnterprise</span>
+                            </div>
+                        </div>
+
+                        <!-- Row 3: Cherry Bekaert (Apr 2021 - May 2022) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 47.7% (Apr 2021), Width: 9.8% (13 months) -->
+                            <div id="bar-cherry" onclick="selectRole('cherry')" style="--box-glow: rgba(59,130,246,0.4)" class="role-bar yolo-box absolute left-[47.7%] w-[9.8%] h-full border-2 border-blue-500 bg-blue-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-blue-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: FULL-STACK | CONF: 0.96]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[150px] pointer-events-none">Cherry Bekaert LLP</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Row 4 (Bottom): UpTahr Analytics (Aug 2020 - Apr 2021) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 41.7% (Aug 2020), Width: 6.1% (8 months) -->
+                            <div id="bar-uptahr" onclick="selectRole('uptahr')" style="--box-glow: rgba(14,165,233,0.4)" class="role-bar yolo-box absolute left-[41.7%] w-[6.1%] h-full border-2 border-sky-500 bg-sky-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-sky-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: DATA-SCI | CONF: 0.94]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[140px] pointer-events-none">UpTahr Analytics</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Track III: First-Principles Foundation Phase -->
+                    <div class="flex flex-col w-full relative pt-8 pb-4 space-y-6">
+                        <div class="absolute left-0 -top-2 text-[10px] md:text-xs font-mono text-emerald-400 uppercase font-bold tracking-widest z-10 bg-obsidian-panel/90 pr-3 py-1">Phase III: First-Principles Foundation Phase</div>
+                        
+                        <!-- Row 1 (Top): JHU Proton (Aug 2019 - Apr 2021) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 32.6% (Aug 2019), Width: 15.1% (20 months) -->
+                            <div id="bar-proton" onclick="selectRole('proton')" style="--box-glow: rgba(16,185,129,0.4)" class="role-bar yolo-box absolute left-[32.6%] w-[15.1%] h-full border-2 border-emerald-500 bg-emerald-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-emerald-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: MED-PHYSICS | CONF: 0.98]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[150px] pointer-events-none">Johns Hopkins National Proton Therapy Center</span>
+                            </div>
+                        </div>
+
+                        <!-- Row 2: JHU RA (Aug 2017 - Aug 2019) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 14.4% (Aug 2017), Width: 18.2% (24 months) -->
+                            <div id="bar-jhu-ra" onclick="selectRole('jhu-ra')" style="--box-glow: rgba(16,185,129,0.4)" class="role-bar yolo-box absolute left-[14.4%] w-[18.2%] h-full border-2 border-emerald-500 bg-emerald-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-emerald-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: CALIBRATION | CONF: 0.95]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[150px] pointer-events-none">Johns Hopkins University (RA)</span>
+                            </div>
+                        </div>
+
+                        <!-- Row 3: Acoustic (Jan 2017 - Aug 2017) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 9.1% (Jan 17), Width: 5.3% (7 months) -->
+                            <div id="bar-acoustic" onclick="selectRole('acoustic')" style="--box-glow: rgba(20,184,166,0.4)" class="role-bar yolo-box absolute left-[9.1%] w-[5.3%] h-full border-2 border-teal-500 bg-teal-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-teal-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: WAVE-ALGO | CONF: 0.90]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[150px] pointer-events-none">Acoustical Design Collaborative Ltd.</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Row 4: Towson Adjunct (Aug 2016 - May 2017) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 5.3% (Aug 16), Width: 6.8% (9 months) -->
+                            <div id="bar-towson-adj" onclick="selectRole('towson-adj')" style="--box-glow: rgba(20,184,166,0.4)" class="role-bar yolo-box absolute left-[5.3%] w-[6.8%] h-full border-2 border-teal-500 bg-teal-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-teal-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: E&M-LECT | CONF: 0.91]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[150px] pointer-events-none">Towson University (Adjunct Professor)</span>
+                            </div>
+                        </div>
+
+                        <!-- Row 5 (Bottom): Towson GRA (Jan 2016 - Dec 2018) -->
+                        <div class="relative w-full h-14 md:h-16 shrink-0">
+                            <!-- Left: 0% (Jan 2016), Width: 27.3% (36 months) -->
+                            <div id="bar-towson-gra" onclick="selectRole('towson-gra')" style="--box-glow: rgba(16,185,129,0.4)" class="role-bar yolo-box absolute left-[0%] w-[27.3%] h-full border-2 border-emerald-500 bg-emerald-950/40 cursor-pointer flex items-center justify-center p-2 rounded-sm">
+                                <div class="absolute -top-4 -left-0.5 px-1 bg-emerald-500 text-black text-[9px] md:text-[10px] font-mono font-bold whitespace-nowrap">
+                                    [CLASS: CONDENSED-PHYS | CONF: 0.93]
+                                </div>
+                                <span class="text-white text-[10px] md:text-xs lg:text-sm font-bold leading-tight text-center z-10 drop-shadow-lg break-normal min-w-[120px] md:min-w-[150px] pointer-events-none">Towson University (GRA)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- METRICS & DAG VIEW (Hidden by default) -->
+            <div id="metrics-container" class="hidden relative grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 flex-grow overflow-y-auto overflow-x-hidden min-h-0">
+                <div class="bg-obsidian-panel border border-obsidian-border rounded-xl p-4 md:p-6 flex flex-col h-full min-h-[300px]">
+                    <div class="mb-3 flex-none">
+                        <div class="flex flex-col xl:flex-row xl:justify-between xl:items-center mb-2">
+                            <h3 class="text-xs md:text-sm text-white font-mono font-bold uppercase tracking-wider">
+                                <i class="fa-solid fa-chart-line text-nvGreen mr-2"></i> Career Systematic Inefficiency Loss (Epoch 10)
+                            </h3>
+                            <span class="text-[10px] md:text-xs font-mono text-gray-500 tracking-widest mt-1 xl:mt-0">OPTIMIZER: ADAMW (PHYSICS FORCES)</span>
+                        </div>
+                        <p class="text-xs md:text-sm text-gray-400 font-mono leading-relaxed">Tracking the convergence of systematic mistakes and computational inefficiency over years of execution.</p>
+                    </div>
+                    
+                    <div class="w-full flex-grow bg-black/60 border border-obsidian-border rounded-lg p-4 relative flex items-center justify-center min-h-0">
+                        <svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid meet" class="w-full h-full preserve-3d">
+                            <line x1="40" y1="20" x2="380" y2="20" stroke="#222" stroke-dasharray="2,2"/>
+                            <line x1="40" y1="60" x2="380" y2="60" stroke="#222" stroke-dasharray="2,2"/>
+                            <line x1="40" y1="100" x2="380" y2="100" stroke="#222" stroke-dasharray="2,2"/>
+                            <line x1="40" y1="140" x2="380" y2="140" stroke="#222" stroke-dasharray="2,2"/>
+                            <line x1="40" y1="170" x2="380" y2="170" stroke="#444" />
+                            <line x1="40" y1="20" x2="40" y2="170" stroke="#444" />
+                            
+                            <path d="M 40 30 Q 120 140 200 160 T 380 168" fill="none" stroke="#76B900" stroke-width="3" />
+                            <path d="M 40 50 Q 120 145 200 163 T 380 169" fill="none" stroke="#a855f7" stroke-width="2" stroke-dasharray="4,2" />
+                            
+                            <text x="50" y="25" fill="#76B900" font-family="monospace" font-size="10">Train Loss: 0.012 (Fully Converged)</text>
+                            <text x="50" y="40" fill="#a855f7" font-family="monospace" font-size="10">Val Loss: 0.018</text>
+                            <text x="35" y="178" fill="#555" font-family="monospace" font-size="9">2016 (Ep. 0)</text>
+                            <text x="350" y="178" fill="#555" font-family="monospace" font-size="9">2026 (Ep. 10)</text>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="bg-obsidian-panel border border-obsidian-border rounded-xl p-4 md:p-6 flex flex-col h-full min-h-[300px]">
+                    <div class="mb-3 flex-none">
+                        <h3 class="text-xs md:text-sm text-white font-mono font-bold uppercase tracking-wider mb-2">
+                            <i class="fa-solid fa-network-wired text-violet-400 mr-2"></i> Skill Pipeline Execution Flow (DAG)
+                        </h3>
+                        <p class="text-xs md:text-sm text-gray-400 font-mono leading-relaxed">Technical capabilities executed as modular multi-agent pipelines interacting dynamically.</p>
+                    </div>
+
+                    <div class="w-full flex-grow bg-black/60 border border-obsidian-border rounded-lg p-4 flex items-center justify-center min-h-0">
+                        <svg viewBox="0 0 380 160" preserveAspectRatio="xMidYMid meet" class="w-full h-full">
+                            <defs>
+                                <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#76B900"/>
+                                </marker>
+                            </defs>
+                            
+                            <rect x="15" y="60" width="85" height="30" rx="3" fill="#080809" stroke="#76B900" stroke-width="1.5" />
+                            <text x="20" y="73" fill="#76B900" font-family="monospace" font-size="8" font-weight="bold">First-Principles</text>
+                            <text x="20" y="84" fill="#888" font-family="monospace" font-size="7">Raw Calibration</text>
+                            
+                            <rect x="135" y="25" width="95" height="30" rx="3" fill="#080809" stroke="#3b82f6" stroke-width="1.5" />
+                            <text x="140" y="38" fill="#3b82f6" font-family="monospace" font-size="8" font-weight="bold">Analytical Trans</text>
+                            <text x="140" y="49" fill="#888" font-family="monospace" font-size="7">Feature Engine / SQL</text>
+
+                            <rect x="135" y="95" width="95" height="30" rx="3" fill="#080809" stroke="#a855f7" stroke-width="1.5" />
+                            <text x="140" y="108" fill="#a855f7" font-family="monospace" font-size="8" font-weight="bold">Agent Orchestrator</text>
+                            <text x="140" y="119" fill="#888" font-family="monospace" font-size="7">MCP Tool Coordination</text>
+
+                            <rect x="270" y="60" width="95" height="30" rx="3" fill="#080809" stroke="#eab308" stroke-width="1.5" />
+                            <text x="275" y="73" fill="#eab308" font-family="monospace" font-size="8" font-weight="bold">VLM Multimodal</text>
+                            <text x="275" y="84" fill="#888" font-family="monospace" font-size="7">Active Inference Loop</text>
+                            
+                            <path d="M 100 75 L 125 40" fill="none" stroke="#76B900" stroke-width="1.5" marker-end="url(#arrow)" />
+                            <path d="M 100 75 L 125 110" fill="none" stroke="#76B900" stroke-width="1.5" marker-end="url(#arrow)" />
+                            <path d="M 230 40 L 260 75" fill="none" stroke="#76B900" stroke-width="1.5" marker-end="url(#arrow)" />
+                            <path d="M 230 110 L 260 75" fill="none" stroke="#76B900" stroke-width="1.5" marker-end="url(#arrow)" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 flex justify-between items-center text-[10px] md:text-xs text-gray-500 font-mono flex-none pt-2">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-crosshairs text-nvGreen hidden sm:inline-block"></i> Bounding boxes track structural roles over time. Hover over any box to inspect high-resolution coordinates.</span>
+                <span class="font-bold tracking-widest hidden sm:inline-block">SYSTEM ACTIVE • Q2 2026</span>
+            </div>
+        </section>
+
+        <aside id="inspector-panel" class="border-l border-obsidian-border bg-obsidian-panel p-4 md:p-6 lg:p-8 flex flex-col justify-between w-[35%] xl:w-[32%] h-full responsive-inspector">
+            
+            <div class="flex flex-col h-full overflow-hidden space-y-4 md:space-y-6">
+                
+                <div class="flex border-b border-obsidian-border pb-2 justify-between select-none items-center flex-none">
+                    <div class="flex gap-4 md:gap-6">
+                        <button onclick="toggleTab('inspector')" id="tab-inspector-btn" class="text-xs md:text-sm font-mono font-bold uppercase tracking-widest text-nvGreen border-b-2 border-nvGreen pb-1.5 transition-all">
+                            Diagnostics
+                        </button>
+                        <button onclick="toggleTab('diy-hub')" id="tab-diy-btn" class="text-xs md:text-sm font-mono font-bold uppercase tracking-widest text-gray-500 hover:text-white pb-1.5 transition-all">
+                            Active R&D & Projects
+                        </button>
+                    </div>
+                    <span class="text-[10px] md:text-xs text-gray-500 font-mono uppercase tracking-widest" id="node-status">NODE: [UNSELECTED]</span>
+                </div>
+
+                <!-- Tab I: Dynamic Diagnostics -->
+                <div id="inspector-tab-content" class="flex-grow overflow-y-auto pr-2 pb-4 custom-scrollbar">
+                    <div id="detail-card-content" class="h-full">
+                        <!-- Default empty state -->
+                    </div>
+                </div>
+
+                <!-- Tab II: Active R&D & Projects -->
+                <div id="diy-hub-tab-content" class="hidden flex-grow overflow-y-auto pr-2 pb-4 custom-scrollbar">
+                    <div class="space-y-5 md:space-y-6">
+                        
+                        <div class="bg-black/40 border-l-4 border-nvGreen pl-4 py-2">
+                            <h4 class="text-sm md:text-base text-white font-bold font-mono flex items-center gap-2 mb-2 uppercase tracking-widest">
+                                <i class="fa-solid fa-server text-gray-400"></i> Active Raleigh Home-Lab Nodes
+                            </h4>
+                            <p class="text-xs md:text-sm text-gray-400 leading-relaxed font-sans mb-3">
+                                My career did not start in enterprise software; it started in experimental laboratories calibrating physical instrumentation and writing mathematical simulators. To stay ahead of the curve, I design, compile, and run weekly technical proofs-of-concept locally.
+                            </p>
+                            
+                            <ul class="text-xs md:text-sm text-gray-400 leading-relaxed list-none space-y-3 mt-3">
+                                <li class="bg-obsidian-pure p-3 border border-obsidian-border rounded-lg shadow-sm">
+                                    <strong class="text-nvGreen font-mono block mb-1 text-sm"><i class="fa-solid fa-microchip mr-2"></i> Quantized Document VLM Parsers</strong>
+                                    Building automated systems that ingest dense PDFs, leveraging quantized Vision-Language Models locally to extract structured schemas without cloud latency or context drift.
+                                </li>
+                                <li class="bg-obsidian-pure p-3 border border-obsidian-border rounded-lg shadow-sm">
+                                    <strong class="text-nvGreen font-mono block mb-1 text-sm"><i class="fa-solid fa-network-wired mr-2"></i> Local Whisper Containerization</strong>
+                                    Hosting low-latency Whisper speech-to-text pipelines locally via Docker, experimenting with real-time modality switching (audio to text to RAG generation) on edge devices.
+                                </li>
+                                <li class="bg-obsidian-pure p-3 border border-obsidian-border rounded-lg shadow-sm">
+                                    <strong class="text-nvGreen font-mono block mb-1 text-sm"><i class="fa-solid fa-code-branch mr-2"></i> Custom Python MCP Servers</strong>
+                                    Writing customized Model Context Protocol (MCP) servers to allow local LLMs to securely interface with home network file systems, automating daily OS-level organization tasks.
+                                </li>
+                                <li class="bg-obsidian-pure p-3 border border-obsidian-border rounded-lg shadow-sm">
+                                    <strong class="text-nvGreen font-mono block mb-1 text-sm"><i class="fa-solid fa-camera mr-2"></i> ESP32-CAM CNN Inference</strong>
+                                    Compiling lightweight Convolutional Neural Network object detectors directly onto bare-metal ESP32 microcontrollers to test memory limitations of physical hardware sensors.
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div class="bg-emerald-950/20 border-2 border-emerald-500/20 p-4 rounded-xl mt-4 shadow-md">
+                            <h4 class="text-sm md:text-base text-emerald-400 font-bold font-mono flex items-center gap-2 mb-3 uppercase tracking-widest border-b border-emerald-500/20 pb-2">
+                                <i class="fa-solid fa-diagram-project"></i> Highlighted Freelance Case Studies
+                            </h4>
+                            
+                            <div class="mb-4">
+                                <h5 class="text-sm md:text-base text-white font-bold font-sans mb-1">FlowState: Manufacturing AI Orchestration</h5>
+                                <p class="text-xs md:text-sm text-gray-400 leading-relaxed">
+                                    Architecting a multi-agent system (MAS) utilizing a central "Conductor" LLM to orchestrate complex manufacturing data. Creates a unified nervous system by dynamically routing insights from live IoT sensors, Omniverse virtual twins, and legacy ERPs (e.g., JD Edwards) to automate production bottlenecks. Features Unified Namespace (UNS) compatibility and Agentic RAG caching.
+                                </p>
+                            </div>
+
+                            <div>
+                                <h5 class="text-sm md:text-base text-white font-bold font-sans mb-1">Video-Enabled Edge AI (Wearable Feasibility)</h5>
+                                <p class="text-xs md:text-sm text-gray-400 leading-relaxed">
+                                    Conducted a rigorous electro-mechanical feasibility study for a micro-scale 9/16-inch ear plug gauge. Designed an ultra-low-power BLE architecture around an nRF52832 SoC, integrating OVM6948 micro-cameras, biocompatible SLA resins, and strict IEC 62368-1 thermal compliance for continuous human wear.
+                                </p>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <div id="fit-matrix" class="mt-4 md:mt-6 pt-3 md:pt-4 border-t border-obsidian-border flex-none">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs md:text-sm text-white font-mono uppercase font-bold tracking-widest">Core Systems Architecture Profile</span>
+                    <span class="text-xs md:text-sm text-nvGreen font-mono font-bold">Full-Stack Integration</span>
+                </div>
+                <div class="w-full bg-black border border-obsidian-border h-2 md:h-3 rounded-full overflow-hidden mb-3">
+                    <div class="bg-nvGreen h-full rounded-full shadow-[0_0_12px_#76B900]" style="width: 100%"></div>
+                </div>
+                <p class="text-[10px] md:text-xs text-gray-500 font-mono leading-relaxed hidden sm:block">
+                    Uniquely bridges formal solid-state physics foundations (Towson) with physical automation pipelines (Johns Hopkins Medical Physics) and high-throughput production ML/VLM agent systems engineering (ModelOp, Freelance).
+                </p>
+            </div>
+        </aside>
+    </main>
+
+    <div id="dynamic-tooltip" class="absolute hidden bg-black/95 border border-obsidian-border rounded-lg p-3 text-xs md:text-sm font-mono text-gray-300 max-w-xs shadow-2xl z-[100] backdrop-blur-sm pointer-events-none">
+    </div>
+
+    <script>
+        const rolesData = {
+            'freelance': {
+                company: 'Freelance AI Consulting',
+                title: 'AI Architect & Agentic Workflow Engineer',
+                period: 'May 2025 – Present',
+                location: 'Remote',
+                category: 'genai',
+                color: 'emerald',
+                systemValue: 'Directly bridges systems and agentic coordination. Building multimodal vision systems (VLMs), automating localized sensory pipelines, and managing complex evaluation setups correlates directly with high-performance automated system and data diversification loops.',
+                bulletPoints: [
+                    '<strong>Multimodal Reasoning Pipelines:</strong> Shipped custom, user-facing search and parsing algorithms utilizing local Vision-Language Models (VLMs), minimizing context drift and routing paths.',
+                    '<strong>Data Diversification Workflows:</strong> Formulated automated pipeline generators that synthesize and expand highly complex datasets, utilizing local embeddings and offline labelers to speed up deep training runs.',
+                    '<strong>Automated Evaluation Registries:</strong> Created complete evaluation suites and metric checks tracking model groundedness, hallucination rates, and latency limits prior to pipeline shipping.',
+                    '<strong>Event-Driven Guardrails:</strong> Structured fallback loops utilizing human-in-the-loop triggers to assure strict system integrity on low-confidence model responses.'
+                ],
+                skills: ['Python', 'FastAPI', 'VLM', 'LLM Eval', 'RAG over Audio', 'Whisper', 'HITL', 'Local Inference']
+            },
+            'modelop': {
+                company: 'ModelOp',
+                title: 'AI Enablement Engineer & Principal RAI Solution Architect',
+                period: 'October 2025 – May 2026',
+                location: 'Remote',
+                category: 'genai',
+                color: 'indigo',
+                systemValue: 'Direct execution of complex system engineering goals: analyzing real-time system latencies, deploying Model Context Protocol (MCP) standards, and debugging non-deterministic pipeline runtime errors.',
+                bulletPoints: [
+                    '<strong>Multi-Agent Orchestration:</strong> Designed and operated complex production-grade multi-agent pipelines; implemented custom retry logic, tool-call error recovery, and robust exception-handling to mitigate non-deterministic failures.',
+                    '<strong>Latency Budgeting & Monitoring:</strong> Built real-time LLM/VLM monitoring and drift detection frameworks, evaluating agentic workflows against strict execution latency budgets and mitigating long-context memory degradation.',
+                    '<strong>VLM & Semantic Routing:</strong> Integrated advanced semantic routing pipelines (leveraging Google Gemini/EmbeddingGemma), optimizing cost-per-call trade-offs and handling runtime degraded-mode fallbacks for multimodal systems.'
+                ],
+                skills: ['Python', 'MCP', 'LLM Monitoring', 'Drift Detection', 'Semantic Routing', 'Kubernetes']
+            },
+            'ablenet': {
+                company: 'AbleNet Inc.',
+                title: 'Lead Generative AI Solutions Engineer / ML Engineer',
+                period: 'April 2024 – May 2025',
+                location: 'Remote',
+                category: 'genai',
+                color: 'violet',
+                systemValue: 'Demonstrates enterprise-grade database and model pipelines. Orchestrating secure healthcare pipelines using Snowflake Cortex Search matches enterprise requirements for robust, production-grade deployments.',
+                bulletPoints: [
+                    '<strong>Compliant GAI Form Automation:</strong> Constructed a secure, high-speed medical validation engine utilizing Python, Salesforce, and Snowflake Cortex Search.',
+                    '<strong>Statistical Hyperparameter Tuning:</strong> Optimized complex XGBoost classifiers leveraging Optuna, analyzing over 80 high-impact telemetry metrics with 98% prediction precision.',
+                    '<strong>Production API Engineering:</strong> Architected robust, low-latency API wrappers to extract and tag patient medical data using LangChain and HuggingFace models.'
+                ],
+                skills: ['Snowflake', 'Cortex Search', 'XGBoost', 'Optuna', 'NLP', 'TF-IDF', 'LDA', 'HIPAA']
+            },
+            'brantwood': {
+                company: 'Brantwood AI',
+                title: 'Lead Solutions Engineer',
+                period: 'September 2023 – April 2024',
+                location: 'Remote',
+                category: 'analytics',
+                color: 'purple',
+                systemValue: 'Highlights multi-cloud infrastructure delivery and multi-modal pipeline architecture, deploying enterprise-grade semantic architectures under hybrid execution environments.',
+                bulletPoints: [
+                    '<strong>Hybrid Cloud Platforms:</strong> Managed cloud-native data pipelines spanning Databricks, GCP, AWS, and Azure to run scalable transformer models.',
+                    '<strong>Visualization & Predictive Tuning:</strong> Developed rich analytical assets in Tableau and PowerBI, coupled with customized deep learning pipelines implemented in TensorFlow.'
+                ],
+                skills: ['TensorFlow', 'Databricks', 'AWS', 'GCP', 'LangChain', 'LlamaIndex']
+            },
+            'coenterprise': {
+                company: 'CoEnterprise',
+                title: 'Analytics Consultant',
+                period: 'May 2022 – September 2023',
+                location: 'Remote',
+                category: 'analytics',
+                color: 'cyan',
+                systemValue: 'Validates robust data compliance, cloud scale data migrations, and managing secure offshore software deliverables.',
+                bulletPoints: [
+                    '<strong>Enterprise Migrations:</strong> Engineered high-volume AWS Redshift integrations, delivering highly standardized schemas conforming to Tableau Blueprint frameworks.',
+                    '<strong>Secure Financial Analytics:</strong> Managed complete modernization transitions for fraud detection architectures from obsolete Cognos servers to automated Tableau dashboards with row-level security (RLS).'
+                ],
+                skills: ['AWS Redshift', 'SQL', 'Data Governance', 'SSIS', 'Teradata', 'RLS']
+            },
+            'cherry': {
+                company: 'Cherry Bekaert LLP',
+                title: 'Senior Analytic Solution Developer',
+                period: 'April 2021 – May 2022',
+                location: 'Raleigh, NC',
+                category: 'analytics',
+                color: 'blue',
+                systemValue: 'Demonstrates deep mathematical modeling and first-principles algorithm creation. Extracting baseline trends using Discrete Wavelet Transforms maps to high signal-to-noise ratio processing paradigms.',
+                bulletPoints: [
+                    '<strong>Advanced Signal Attribution:</strong> Formulated custom Python algorithms using Discrete Wavelet Transforms to separate organic system signals from noise peaks.',
+                    '<strong>Subscription MLaaS Platforms:</strong> Programmed scalable IT utilization predictive engines using Scikit-Learn, Pandas, and NumPy.'
+                ],
+                skills: ['Python', 'Scikit-Learn', 'pywt (Wavelets)', 'NLTK', 'React.js', 'Databricks']
+            },
+            'uptahr': {
+                company: 'UpTahr Analytics',
+                title: 'Data Scientist',
+                period: 'August 2020 – April 2021',
+                location: 'Remote',
+                category: 'analytics',
+                color: 'sky',
+                systemValue: 'Taps into computational physics and statistical mechanics background. Writing random-walk simulations mirrors foundational algorithmic challenges in heavy computational performance testing.',
+                bulletPoints: [
+                    '<strong>Monte Carlo Simulations:</strong> Coded random-walk predictive architectures to forecast market behavior and project lifecycle curves.',
+                    '<strong>Regression Modeling:</strong> Fit robust mathematical regression profiles to track long-cycle variables, supporting strategic resource allocation.'
+                ],
+                skills: ['Python', 'Monte Carlo Simulation', 'Matplotlib', 'Plot.ly', 'Scikit-Learn']
+            },
+            'proton': {
+                company: 'Johns Hopkins National Proton Therapy Center',
+                title: 'Lead Assistant Medical Physicist',
+                period: 'August 2019 – April 2021',
+                location: 'Washington, DC',
+                category: 'physics',
+                color: 'emerald',
+                systemValue: 'Shows extreme system-level physical automation under zero-tolerance operating conditions. Combining C++/Python code and heavy medical machinery guarantees systems-level rigor.',
+                bulletPoints: [
+                    '<strong>Clinical Safety Automation:</strong> Created custom Python/Linux scripts to automate statistical QA tracking across complex database endpoints, eliminating manual operational bottlenecks.',
+                    '<strong>Low-Level Verification:</strong> Calibrated and commissioned three medical treatment rooms within a $200M clinical facility to secure early FDA clearance.'
+                ],
+                skills: ['Python', 'C++', 'Linux Automation', 'Systems Testing', 'FDA Compliance']
+            },
+            'jhu-ra': {
+                company: 'Johns Hopkins University (RA)',
+                title: 'Research Assistant',
+                period: 'August 2017 – August 2019',
+                location: 'Baltimore, MD',
+                category: 'physics',
+                color: 'emerald',
+                systemValue: 'Requires strict, daily operational precision and rigorous statistical calibration under precise timeline demands.',
+                bulletPoints: [
+                    '<strong>Systematic Calibrations:</strong> Executed daily QA evaluations for oncology equipment, collaborating directly with hardware engineering and physical science teams.'
+                ],
+                skills: ['Python', 'Statistical Calibration', 'Clinical QA', 'Hardware Testing']
+            },
+            'towson-gra': {
+                company: 'Towson University (GRA)',
+                title: 'Graduate Research Assistant',
+                period: 'January 2016 – December 2018',
+                location: 'Towson, MD',
+                category: 'physics',
+                color: 'emerald',
+                systemValue: 'First-principles solid-state computational modeling establishes strong foundations in hardware limitations, computational physics, and materials development.',
+                bulletPoints: [
+                    '<strong>Condensed Matter Simulations:</strong> Written computational algorithms in MATLAB/R to simulate magnetoresistance properties and explore nanolithography thresholds for novel thin films.'
+                ],
+                skills: ['MATLAB', 'R', 'Solid State Physics', 'Mathematical Modeling']
+            },
+            'towson-adj': {
+                company: 'Towson University (Adjunct Professor)',
+                title: 'Adjunct Professor (Electricity & Magnetism)',
+                period: 'August 2016 – May 2017',
+                location: 'Towson, MD',
+                category: 'physics',
+                color: 'teal',
+                systemValue: 'In-depth conceptual command over fundamental electromagnetism, vector fields, and Maxwell\'s equations.',
+                bulletPoints: [
+                    '<strong>Advanced Instruction:</strong> Lectured undergraduate physics students in Electricity and Magnetism laboratory classes, grading advanced computational modeling experiments.'
+                ],
+                skills: ['E&M Physics', 'Technical Instruction', 'Vector Calculus']
+            },
+            'acoustic': {
+                company: 'Acoustical Design Collaborative Ltd.',
+                title: 'Acoustical Model Researcher',
+                period: 'January 2017 – August 2017',
+                location: 'Baltimore, MD',
+                category: 'physics',
+                color: 'teal',
+                systemValue: 'Underlines early interest in wave mechanics and computational algorithmic structures.',
+                bulletPoints: [
+                    '<strong>Wave Interaction Coding:</strong> Coded custom wave reflection models to mathematically calculate and predict acoustical wave propagation in complex physical spaces.'
+                ],
+                skills: ['Visual Basic', 'Wave Modeling', 'Acoustic Algorithms']
+            }
+        };
+
+        window.onload = function() { selectRole('freelance'); }
+
+        function toggleTab(tabId) {
+            const insBtn = document.getElementById('tab-inspector-btn');
+            const diyBtn = document.getElementById('tab-diy-btn');
+            const insContent = document.getElementById('inspector-tab-content');
+            const diyContent = document.getElementById('diy-hub-tab-content');
+
+            if (tabId === 'inspector') {
+                insBtn.className = 'text-xs md:text-sm font-mono font-bold uppercase tracking-widest text-nvGreen border-b-2 border-nvGreen pb-1.5 transition-all';
+                diyBtn.className = 'text-xs md:text-sm font-mono font-bold uppercase tracking-widest text-gray-500 hover:text-white pb-1.5 transition-all';
+                insContent.classList.remove('hidden'); diyContent.classList.add('hidden');
+            } else {
+                diyBtn.className = 'text-xs md:text-sm font-mono font-bold uppercase tracking-widest text-nvGreen border-b-2 border-nvGreen pb-1.5 transition-all';
+                insBtn.className = 'text-xs md:text-sm font-mono font-bold uppercase tracking-widest text-gray-500 hover:text-white pb-1.5 transition-all';
+                diyContent.classList.remove('hidden'); insContent.classList.add('hidden');
+            }
+        }
+
+        function showTooltip(event, roleId) {
+            const data = rolesData[roleId];
+            if (!data) return;
+            const tooltip = document.getElementById('dynamic-tooltip');
+            tooltip.innerHTML = `
+                <div class="space-y-1">
+                    <div class="text-white font-bold font-mono text-sm uppercase border-b border-gray-700 pb-1 mb-1.5">${data.company}</div>
+                    <div class="text-xs text-nvGreen font-bold">${data.title}</div>
+                    <div class="text-[10px] text-gray-500 font-mono">${data.period}</div>
+                </div>
+            `;
+            tooltip.classList.remove('hidden'); positionTooltip(event);
+        }
+
+        function positionTooltip(event) {
+            const tooltip = document.getElementById('dynamic-tooltip');
+            let xOffset = 15;
+            if (event.pageX > window.innerWidth - 250) xOffset = -260; 
+            tooltip.style.left = (event.pageX + xOffset) + 'px';
+            tooltip.style.top = (event.pageY + 20) + 'px';
+        }
+
+        document.querySelectorAll('.role-bar').forEach(bar => {
+            bar.addEventListener('mousemove', positionTooltip);
+            bar.addEventListener('mouseenter', (e) => {
+                const roleId = e.target.closest('.role-bar').id.replace('bar-', '');
+                showTooltip(e, roleId);
+            });
+            bar.addEventListener('mouseleave', () => { document.getElementById('dynamic-tooltip').classList.add('hidden'); });
+        });
+
+        function selectRole(roleId) {
+            toggleTab('inspector');
+            document.querySelectorAll('.role-bar').forEach(el => {
+                el.classList.remove('ring-2', 'ring-white', 'z-20');
+                el.style.boxShadow = 'inset 0 0 10px rgba(0,0,0,0.5)';
+            });
+
+            const targetBar = document.getElementById('bar-' + roleId);
+            if (targetBar) {
+                targetBar.classList.add('ring-2', 'ring-white', 'z-20');
+                targetBar.style.boxShadow = 'inset 0 0 20px rgba(255,255,255,0.15), 0 0 15px ' + targetBar.style.getPropertyValue('--box-glow');
+            }
+
+            const data = rolesData[roleId];
+            if (!data) return;
+
+            document.getElementById('node-status').innerText = `NODE: [${roleId.toUpperCase()}]`;
+
+            const badgeColors = {
+                genai: 'border-violet-500/50 text-violet-400', analytics: 'border-blue-500/50 text-blue-400', physics: 'border-emerald-500/50 text-emerald-400'
+            };
+
+            let skillsHtml = '';
+            data.skills.forEach(skill => { skillsHtml += `<span class="px-2 py-1 bg-black border border-obsidian-border text-gray-400 text-[10px] md:text-xs font-mono rounded-md">${skill}</span>`; });
+
+            let bulletsHtml = '';
+            data.bulletPoints.forEach(bullet => {
+                bulletsHtml += `<li class="flex items-start text-xs md:text-sm text-gray-300 leading-relaxed mb-3">
+                    <span class="text-nvGreen font-mono mr-2 mt-0.5">•</span><div>${bullet}</div>
+                </li>`;
+            });
+
+            document.getElementById('detail-card-content').innerHTML = `
+                <div class="space-y-4 md:space-y-6">
+                    <div>
+                        <div class="flex items-center gap-3 mb-2">
+                            <span class="text-[9px] md:text-[10px] px-2 py-1 border ${badgeColors[data.category]} rounded font-mono uppercase tracking-widest">${data.category === 'genai' ? 'AI & Agentic Systems' : data.category === 'analytics' ? 'Enterprise Analytical' : 'First-Principles Foundation'}</span>
+                            <span class="text-[10px] md:text-xs text-gray-500 font-mono"><i class="fa-solid fa-location-dot mr-1"></i> ${data.location}</span>
+                        </div>
+                        <h2 class="text-lg md:text-2xl text-white font-bold tracking-tight">${data.title}</h2>
+                        <h3 class="text-sm md:text-lg text-nvGreen font-semibold font-mono mt-1">${data.company}</h3>
+                        <p class="text-[10px] md:text-xs text-gray-500 font-mono mt-1.5">${data.period}</p>
+                    </div>
+
+                    <div>
+                        <h4 class="text-[10px] md:text-xs text-white font-mono uppercase font-bold border-b border-obsidian-border pb-1.5 mb-3 tracking-widest">Achievements & Systems Delivery</h4>
+                        <ul class="list-none pl-0">${bulletsHtml}</ul>
+                    </div>
+
+                    <div>
+                        <h4 class="text-[10px] md:text-xs text-white font-mono uppercase font-bold border-b border-obsidian-border pb-1.5 mb-2.5 tracking-widest">Core Tools & Systems Used</h4>
+                        <div class="flex flex-wrap gap-2 pt-1">${skillsHtml}</div>
+                    </div>
+
+                    <div class="bg-nvGreen/5 border-l-4 border-nvGreen/50 rounded-r-lg p-3 md:p-4 mt-4 shadow-sm">
+                        <h5 class="text-[10px] md:text-xs text-nvGreen font-mono uppercase font-bold mb-2 flex items-center gap-2 tracking-wider">
+                            <i class="fa-solid fa-shield-halved"></i> Architectural Impact & Core Value
+                        </h5>
+                        <p class="text-xs md:text-sm text-gray-400 leading-relaxed font-sans">${data.systemValue}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function switchView(viewName) {
+            const btnT = document.getElementById('btn-timeline');
+            const btnM = document.getElementById('btn-metrics');
+            if (viewName === 'timeline') {
+                btnT.className = 'px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm rounded font-mono font-bold bg-nvGreen text-black transition-all uppercase tracking-wider';
+                btnM.className = 'px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm rounded font-mono font-bold text-gray-500 hover:text-white transition-all uppercase tracking-wider';
+                document.getElementById('timeline-container').classList.remove('hidden'); document.getElementById('metrics-container').classList.add('hidden');
+            } else {
+                btnT.className = 'px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm rounded font-mono font-bold text-gray-500 hover:text-white transition-all uppercase tracking-wider';
+                btnM.className = 'px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm rounded font-mono font-bold bg-nvGreen text-black transition-all uppercase tracking-wider';
+                document.getElementById('timeline-container').classList.add('hidden'); document.getElementById('metrics-container').classList.remove('hidden');
+            }
+        }
+
+        function filterCategory(catId) {
+            const cats = ['all', 'genai', 'analytics', 'physics'];
+            cats.forEach(cat => {
+                const el = document.getElementById('btn-cat-' + cat);
+                if (cat === catId) el.className = 'px-3 py-1.5 rounded bg-nvGreen/20 border border-nvGreen/50 text-white transition-all uppercase';
+                else el.className = 'px-3 py-1.5 rounded bg-black border border-obsidian-border text-gray-500 hover:border-gray-700 transition-all uppercase';
+            });
+
+            document.querySelectorAll('.role-bar').forEach(el => {
+                const roleData = rolesData[el.id.replace('bar-', '')];
+                if (catId === 'all' || roleData.category === catId) {
+                    el.style.opacity = '1'; el.style.filter = 'grayscale(0%)'; el.style.pointerEvents = 'auto';
+                } else {
+                    el.style.opacity = '0.15'; el.style.filter = 'grayscale(100%)'; el.style.pointerEvents = 'none';
+                }
+            });
+        }
+    </script>
+</body>
+</html>
